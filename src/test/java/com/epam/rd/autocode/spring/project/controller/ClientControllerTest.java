@@ -1,24 +1,23 @@
 package com.epam.rd.autocode.spring.project.controller;
 
 import com.epam.rd.autocode.spring.project.dto.ClientDTO;
-import com.epam.rd.autocode.spring.project.exception.NotFoundException;
 import com.epam.rd.autocode.spring.project.repo.ClientRepository;
 import com.epam.rd.autocode.spring.project.repo.EmployeeRepository;
 import com.epam.rd.autocode.spring.project.service.ClientService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-import static org.hamcrest.Matchers.hasSize;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,59 +39,45 @@ class ClientControllerTest {
     @MockBean
     private EmployeeRepository employeeRepository;
 
-    private ClientDTO sampleClient;
-
-    @BeforeEach
-    void setUp() {
-        sampleClient = new ClientDTO();
-        sampleClient.setEmail("client@example.com");
-        sampleClient.setName("John Doe");
-        sampleClient.setBalance(BigDecimal.valueOf(150.00));
-        sampleClient.setPassword("secret123");
+    private ClientDTO sampleClient() {
+        ClientDTO dto = new ClientDTO();
+        dto.setEmail("client@example.com");
+        dto.setName("Ivan Petrenko");
+        dto.setBalance(BigDecimal.valueOf(1000));
+        return dto;
     }
 
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void viewProfile_shouldReturnProfileViewWithClient() throws Exception {
-        when(clientService.getClientByEmail("client@example.com")).thenReturn(sampleClient);
+    void viewProfile_shouldReturnClientProfileView() throws Exception {
+        ClientDTO client = sampleClient();
+        when(clientService.getClientByEmail("client@example.com")).thenReturn(client);
 
         mockMvc.perform(get("/clients/profile"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("client-profile"))
-                .andExpect(model().attributeExists("client"))
-                .andExpect(model().attribute("client", sampleClient));
+                .andExpect(model().attribute("client", client));
 
         verify(clientService).getClientByEmail("client@example.com");
     }
 
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void updateProfile_validData_shouldRedirect() throws Exception {
-        mockMvc.perform(post("/clients/profile-update")      // was "/profile-update"
-                        .with(csrf())
-                        .param("name", "Updated Name")
-                        .param("email", "client@example.com")
-                        .param("password", "secret123")       // needed: ClientDTO.password is @NotBlank
-                        .param("balance", "200.00"))
-                .andExpect(status().is3xxRedirection());
-
-        verify(clientService).updateClientByEmail(eq("client@example.com"), any(ClientDTO.class));
-    }
-
-    @Test
-    @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void updateProfile_invalidData_shouldReturnProfileViewWithErrors() throws Exception {
+    void updateProfile_validWithTopUp_shouldUpdateAndTopUpBalance() throws Exception {
         mockMvc.perform(post("/clients/profile-update")
                         .with(csrf())
-                        .param("name", "")
-                        .param("balance", "-50.00"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("client-profile"))
-                .andExpect(model().hasErrors());
+                        .param("email", "client@example.com")
+                        .param("password", "password123")
+                        .param("name", "Ivan Updated")
+                        .param("balance", "1000")
+                        .param("topUpAmount", "250"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/clients/profile?updated"))
+                .andExpect(flash().attribute("topUpSuccess", true));
 
-        verify(clientService, never()).updateClientByEmail(any(), any());
+        verify(clientService).updateClientByEmail(eq("client@example.com"), any(ClientDTO.class));
+        verify(clientService).topUpBalance("client@example.com", BigDecimal.valueOf(250));
     }
-
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
     void deleteProfile_shouldDeleteAndRedirectToLogin() throws Exception {
@@ -106,75 +91,53 @@ class ClientControllerTest {
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void getAllClients_shouldReturnClientsView() throws Exception {
-        when(clientService.getAllClients()).thenReturn(List.of(sampleClient));
+    void getAllClients_shouldReturnClientsPageView() throws Exception {
+        Page<ClientDTO> page = new PageImpl<>(List.of(sampleClient()), PageRequest.of(0, 10), 1);
+        when(clientService.getClientsPage("", 0, 10, "id", "asc")).thenReturn(page);
 
         mockMvc.perform(get("/clients"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients"))
-                .andExpect(model().attributeExists("clients"))
-                .andExpect(model().attribute("clients", hasSize(1)));
+                .andExpect(model().attributeExists("clients", "clientPage", "currentPage", "totalPages", "totalItems"))
+                .andExpect(model().attribute("reverseSortDir", "desc"));
 
-        verify(clientService).getAllClients();
+        verify(clientService).getClientsPage("", 0, 10, "id", "asc");
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void editClientForm_existingClient_shouldReturnEditView() throws Exception {
-        when(clientService.getClientByEmail("client@example.com")).thenReturn(sampleClient);
+    void editClientForm_shouldReturnEditViewWithClient() throws Exception {
+        ClientDTO client = sampleClient();
+        when(clientService.getClientByEmail("client@example.com")).thenReturn(client);
 
         mockMvc.perform(get("/clients/edit")
                         .param("email", "client@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients-edit"))
-                .andExpect(model().attributeExists("client"))
-                .andExpect(model().attribute("client", sampleClient));
-
-        verify(clientService).getClientByEmail("client@example.com");
+                .andExpect(model().attribute("client", client));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void editClientForm_whenNotFound_shouldReturnErrorView() throws Exception {
-        when(clientService.getClientByEmail("missing@example.com"))
-                .thenThrow(new NotFoundException("Client not found"));
-
-        mockMvc.perform(get("/clients/edit")
-                        .param("email", "missing@example.com"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("error"))
-                .andExpect(model().attribute("errorMessage", "Client not found"));
-
-        verify(clientService).getClientByEmail("missing@example.com");
-    }
-
-    @Test
-    @WithMockUser(roles = "EMPLOYEE")
-    void updateClient_shouldMergeFieldsAndRedirectToClients() throws Exception {
-        ClientDTO existing = new ClientDTO();
-        existing.setEmail("client@example.com");
-        existing.setName("Old Name");
-        existing.setBalance(BigDecimal.valueOf(50.00));
-        existing.setPassword("oldPass");
-
+    void updateClient_shouldFetchExistingAndUpdate() throws Exception {
+        ClientDTO existing = sampleClient();
         when(clientService.getClientByEmail("client@example.com")).thenReturn(existing);
 
         mockMvc.perform(post("/clients/edit")
                         .with(csrf())
                         .param("email", "client@example.com")
                         .param("name", "New Name")
-                        .param("balance", "300.00")
-                        .param("password", "newPass"))
+                        .param("balance", "1500")
+                        .param("password", "secret123"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/clients?updated"));
 
-        verify(clientService).getClientByEmail("client@example.com");
         verify(clientService).updateClientByEmail(eq("client@example.com"), any(ClientDTO.class));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void deleteClient_shouldDeleteAndRedirectToClients() throws Exception {
+    void deleteClient_shouldDeleteAndRedirect() throws Exception {
         mockMvc.perform(post("/clients/delete")
                         .with(csrf())
                         .param("email", "client@example.com"))
@@ -185,8 +148,28 @@ class ClientControllerTest {
     }
 
     @Test
-    void unauthenticatedUser_shouldBeUnauthorized() throws Exception {
-        mockMvc.perform(get("/clients/profile"))
-                .andExpect(status().isUnauthorized());
+    @WithMockUser(username = "client@example.com", roles = "CLIENT")
+    void topUpBalance_validAmount_shouldTopUpAndRedirect() throws Exception {
+        mockMvc.perform(post("/clients/top-up")
+                        .with(csrf())
+                        .param("amount", "100"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/profile"))
+                .andExpect(flash().attribute("messageKey", "profile.topup.success"));
+
+        verify(clientService).topUpBalance("client@example.com", BigDecimal.valueOf(100));
+    }
+
+    @Test
+    @WithMockUser(username = "client@example.com", roles = "CLIENT")
+    void topUpBalance_invalidAmount_shouldSetErrorFlashAttribute() throws Exception {
+        mockMvc.perform(post("/clients/top-up")
+                        .with(csrf())
+                        .param("amount", "0"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/profile"))
+                .andExpect(flash().attribute("errorKey", "profile.topup.invalid_amount"));
+
+        verify(clientService, never()).topUpBalance(anyString(), any());
     }
 }

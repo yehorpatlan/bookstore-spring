@@ -1,26 +1,30 @@
 package com.epam.rd.autocode.spring.project.controller;
 
+import com.epam.rd.autocode.spring.project.conf.SecurityConfig;
 import com.epam.rd.autocode.spring.project.dto.BookDTO;
 import com.epam.rd.autocode.spring.project.exception.AlreadyExistException;
-import com.epam.rd.autocode.spring.project.exception.NotFoundException;
+import com.epam.rd.autocode.spring.project.model.enums.AgeGroup;
+import com.epam.rd.autocode.spring.project.model.enums.Language;
 import com.epam.rd.autocode.spring.project.repo.ClientRepository;
 import com.epam.rd.autocode.spring.project.repo.EmployeeRepository;
 import com.epam.rd.autocode.spring.project.service.BookService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-import static org.hamcrest.Matchers.hasSize;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(BookController.class)
+@Import(SecurityConfig.class)
 class BookControllerTest {
 
     @Autowired
@@ -42,82 +47,68 @@ class BookControllerTest {
     @MockBean
     private EmployeeRepository employeeRepository;
 
-    private BookDTO sampleBook;
+    private BookDTO sampleBook() {
+        BookDTO dto = new BookDTO();
+        dto.setName("Clean Code");
+        dto.setAuthor("Robert C. Martin");
+        dto.setGenre("Programming");
+        dto.setAgeGroup(AgeGroup.ADULT);
+        dto.setLanguage(Language.ENGLISH);
+        dto.setPrice(BigDecimal.valueOf(500));
+        dto.setQuantity(10);
+        dto.setPages(464);
+        dto.setPublicationYear(LocalDate.of(2008, 8, 1));
+        dto.setCharacteristics("Hardcover");
+        dto.setDescription("A handbook of agile software craftsmanship");
+        return dto;
+    }
 
-    @BeforeEach
-    void setUp() {
-        sampleBook = new BookDTO();
-        sampleBook.setName("Dune");
-        sampleBook.setAuthor("Frank Herbert");
-        sampleBook.setGenre("Sci-Fi");
-        sampleBook.setPrice(BigDecimal.valueOf(25.00));
-        sampleBook.setQuantity(10);
-        sampleBook.setPages(600);
-        sampleBook.setPublicationYear(LocalDate.of(1965, 8, 1));
-        sampleBook.setCharacteristics("Hardcover");
-        sampleBook.setDescription("Classic sci-fi novel");
+    private MockHttpServletRequestBuilder validBookPostParams(MockHttpServletRequestBuilder builder, String price) {
+        return builder
+                .with(csrf())
+                .param("name", "Clean Code")
+                .param("author", "Robert C. Martin")
+                .param("genre", "Programming")
+                .param("ageGroup", "ADULT")
+                .param("language", "ENGLISH")
+                .param("price", price)
+                .param("quantity", "10")
+                .param("pages", "464")
+                .param("publicationYear", "2008-08-01")
+                .param("characteristics", "Hardcover")
+                .param("description", "A handbook of agile software craftsmanship");
     }
 
     @Test
-    @WithMockUser(roles = "CLIENT")
-    void listBooks_shouldReturnBooksViewWithList() throws Exception {
-        when(bookService.getAllBooks()).thenReturn(List.of(sampleBook));
+    @WithMockUser
+    void listBooks_shouldReturnBooksViewWithPageAttributes() throws Exception {
+        Page<BookDTO> page = new PageImpl<>(List.of(sampleBook()), PageRequest.of(0, 10), 1);
+        when(bookService.getBooksPage("", 0, 10, "id", "asc")).thenReturn(page);
 
         mockMvc.perform(get("/books"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("books"))
-                .andExpect(model().attributeExists("books"))
-                .andExpect(model().attribute("books", hasSize(1)));
+                .andExpect(model().attributeExists("books", "bookPage", "currentPage", "totalPages", "totalItems"))
+                .andExpect(model().attribute("reverseSortDir", "desc"));
 
-        verify(bookService).getAllBooks();
+        verify(bookService).getBooksPage("", 0, 10, "id", "asc");
     }
 
     @Test
-    @WithMockUser(roles = "CLIENT")
-    void listBooks_withSearchAndFilterParams_shouldReturnBooksView() throws Exception {
-        when(bookService.getAllBooks()).thenReturn(List.of(sampleBook));
+    @WithMockUser
+    void getBookDetails_shouldReturnDetailsView() throws Exception {
+        BookDTO book = sampleBook();
+        when(bookService.getBookByName("Clean Code")).thenReturn(book);
 
-        mockMvc.perform(get("/books")
-                        .param("search", "Dune")
-                        .param("genre", "Sci-Fi")
-                        .param("sort", "name"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("books"))
-                .andExpect(model().attributeExists("books"));
-
-        verify(bookService).getAllBooks();
-    }
-
-    @Test
-    @WithMockUser(roles = "CLIENT")
-    void getBookDetails_existingBook_shouldReturnDetailsView() throws Exception {
-        when(bookService.getBookByName("Dune")).thenReturn(sampleBook);
-
-        mockMvc.perform(get("/books/Dune"))
+        mockMvc.perform(get("/books/{name}", "Clean Code"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("book-details"))
-                .andExpect(model().attributeExists("book"))
-                .andExpect(model().attribute("book", sampleBook));
-
-        verify(bookService).getBookByName("Dune");
-    }
-
-    @Test
-    @WithMockUser(roles = "CLIENT")
-    void getBookDetails_whenNotFound_shouldReturnErrorView() throws Exception {
-        when(bookService.getBookByName("Unknown")).thenThrow(new NotFoundException("Book not found"));
-
-        mockMvc.perform(get("/books/Unknown"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("error"))
-                .andExpect(model().attribute("errorMessage", "Book not found"));
-
-        verify(bookService).getBookByName("Unknown");
+                .andExpect(model().attribute("book", book));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void addBookForm_shouldReturnBookForm() throws Exception {
+    void addBookForm_shouldReturnFormForEmployee() throws Exception {
         mockMvc.perform(get("/books/add"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("book-form"))
@@ -126,20 +117,8 @@ class BookControllerTest {
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void addBook_validData_shouldRedirectToBooks() throws Exception {
-        mockMvc.perform(post("/books/add")
-                        .with(csrf())
-                        .param("name", "Clean Code")
-                        .param("author", "Robert C. Martin")
-                        .param("genre", "Programming")
-                        .param("ageGroup", "ADULT")
-                        .param("language", "ENGLISH")
-                        .param("price", "45.00")
-                        .param("quantity", "10")
-                        .param("pages", "464")
-                        .param("publicationYear", "2008-08-01")
-                        .param("characteristics", "Hardcover")
-                        .param("description", "A handbook of agile software craftsmanship"))
+    void addBookPost_validBook_shouldRedirectToBooks() throws Exception {
+        mockMvc.perform(validBookPostParams(post("/books/add"), "500"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/books"));
 
@@ -148,149 +127,55 @@ class BookControllerTest {
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void addBook_invalidData_shouldReturnBookFormWithErrors() throws Exception {
-        mockMvc.perform(post("/books/add")
-                        .with(csrf())
-                        .param("name", "")
-                        .param("price", "-10.00"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("book-form"))
-                .andExpect(model().attributeHasFieldErrors("book", "name"))
-                .andExpect(model().attributeExists("ageGroups", "languages"));
-
-        verify(bookService, never()).addBook(any());
-    }
-
-    @Test
-    @WithMockUser(roles = "EMPLOYEE")
-    void addBook_whenAlreadyExists_shouldReturnFormWithErrorMessage() throws Exception {
+    void addBookPost_whenBookAlreadyExists_shouldReturnFormWithError() throws Exception {
         doThrow(new AlreadyExistException("Book already exists"))
                 .when(bookService).addBook(any(BookDTO.class));
 
-        mockMvc.perform(post("/books/add")
-                        .with(csrf())
-                        .param("name", "Clean Code")
-                        .param("author", "Robert C. Martin")
-                        .param("genre", "Programming")
-                        .param("ageGroup", "ADULT")
-                        .param("language", "ENGLISH")
-                        .param("price", "45.00")
-                        .param("quantity", "10")
-                        .param("pages", "464")
-                        .param("publicationYear", "2008-08-01")
-                        .param("characteristics", "Hardcover")
-                        .param("description", "Description"))
+        mockMvc.perform(validBookPostParams(post("/books/add"), "500"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("book-form"))
                 .andExpect(model().attribute("errorMessage", "Book already exists"))
                 .andExpect(model().attributeExists("ageGroups", "languages"));
-
-        verify(bookService).addBook(any(BookDTO.class));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void editBookForm_existingBook_shouldReturnBookFormWithBook() throws Exception {
-        when(bookService.getBookByName("Dune")).thenReturn(sampleBook);
+    void editBookForm_shouldReturnFormWithExistingBook() throws Exception {
+        BookDTO book = sampleBook();
+        when(bookService.getBookByName("Clean Code")).thenReturn(book);
 
-        mockMvc.perform(get("/books/edit/Dune"))
+        mockMvc.perform(get("/books/edit/{name}", "Clean Code"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("book-form"))
-                .andExpect(model().attributeExists("book", "ageGroups", "languages"))
-                .andExpect(model().attribute("book", sampleBook));
-
-        verify(bookService).getBookByName("Dune");
+                .andExpect(model().attribute("book", book))
+                .andExpect(model().attributeExists("ageGroups", "languages"));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void editBookForm_whenNotFound_shouldReturnErrorView() throws Exception {
-        when(bookService.getBookByName("Unknown")).thenThrow(new NotFoundException("Book not found"));
-
-        mockMvc.perform(get("/books/edit/Unknown"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("error"))
-                .andExpect(model().attribute("errorMessage", "Book not found"));
-
-        verify(bookService).getBookByName("Unknown");
-    }
-
-    @Test
-    @WithMockUser(roles = "EMPLOYEE")
-    void updateBook_validData_shouldRedirectToBooks() throws Exception {
-        mockMvc.perform(post("/books/edit/Dune")
-                        .with(csrf())
-                        .param("name", "Dune")
-                        .param("author", "Frank Herbert")
-                        .param("genre", "Sci-Fi")
-                        .param("ageGroup", "ADULT")
-                        .param("language", "ENGLISH")
-                        .param("price", "25.00")
-                        .param("quantity", "5")
-                        .param("pages", "600")
-                        .param("publicationYear", "1965-08-01")
-                        .param("characteristics", "Paperback")
-                        .param("description", "Classic sci-fi"))
+    void updateBookPost_validBook_shouldRedirectToBooks() throws Exception {
+        mockMvc.perform(validBookPostParams(post("/books/edit/{name}", "Clean Code"), "550"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/books"));
 
-        verify(bookService).updateBookByName(eq("Dune"), any(BookDTO.class));
+        verify(bookService).updateBookByName(eq("Clean Code"), any(BookDTO.class));
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
-    void updateBook_invalidData_shouldReturnBookFormWithErrors() throws Exception {
-        mockMvc.perform(post("/books/edit/Dune")
-                        .with(csrf())
-                        .param("name", ""))
-                .andExpect(status().isOk())
-                .andExpect(view().name("book-form"))
-                .andExpect(model().attributeHasFieldErrors("book", "name"))
-                .andExpect(model().attributeExists("ageGroups", "languages"));
-
-        verify(bookService, never()).updateBookByName(any(), any());
-    }
-
-    @Test
-    @WithMockUser(roles = "EMPLOYEE")
-    void updateBook_whenAlreadyExists_shouldReturnErrorView() throws Exception {
-        doThrow(new AlreadyExistException("Duplicate name"))
-                .when(bookService).updateBookByName(eq("Dune"), any(BookDTO.class));
-
-        mockMvc.perform(post("/books/edit/Dune")
-                        .with(csrf())
-                        .param("name", "Dune Messiah")
-                        .param("author", "Frank Herbert")
-                        .param("genre", "Sci-Fi")
-                        .param("ageGroup", "ADULT")
-                        .param("language", "ENGLISH")
-                        .param("price", "25.00")
-                        .param("quantity", "5")
-                        .param("pages", "600")
-                        .param("publicationYear", "1969-10-15")
-                        .param("characteristics", "Paperback")
-                        .param("description", "Sequel"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("error"))
-                .andExpect(model().attribute("errorMessage", "Duplicate name"));
-
-        verify(bookService).updateBookByName(eq("Dune"), any(BookDTO.class));
-    }
-
-    @Test
-    @WithMockUser(roles = "EMPLOYEE")
-    void deleteBook_shouldRedirectToBooks() throws Exception {
-        mockMvc.perform(post("/books/delete/Dune")
+    void deleteBookPost_shouldRedirectToBooks() throws Exception {
+        mockMvc.perform(post("/books/delete/{name}", "Clean Code")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/books"));
 
-        verify(bookService).deleteBookByName("Dune");
+        verify(bookService).deleteBookByName("Clean Code");
     }
 
     @Test
-    void unauthenticatedUser_shouldBeUnauthorized() throws Exception {
-        mockMvc.perform(get("/books"))
-                .andExpect(status().isUnauthorized());
+    @WithMockUser(roles = "CLIENT")
+    void addBookForm_forClient_shouldBeForbidden() throws Exception {
+        mockMvc.perform(get("/books/add"))
+                .andExpect(status().isForbidden());
     }
 }

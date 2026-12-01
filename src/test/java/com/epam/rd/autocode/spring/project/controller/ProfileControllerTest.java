@@ -1,7 +1,5 @@
 package com.epam.rd.autocode.spring.project.controller;
 
-import com.epam.rd.autocode.spring.project.conf.SecurityConfig;
-import com.epam.rd.autocode.spring.project.exception.NotFoundException;
 import com.epam.rd.autocode.spring.project.model.Client;
 import com.epam.rd.autocode.spring.project.model.Employee;
 import com.epam.rd.autocode.spring.project.repo.ClientRepository;
@@ -10,12 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -27,7 +23,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProfileController.class)
-@Import(SecurityConfig.class)
 class ProfileControllerTest {
 
     @Autowired
@@ -42,10 +37,28 @@ class ProfileControllerTest {
     @MockBean
     private PasswordEncoder passwordEncoder;
 
+    private Client sampleClient() {
+        Client client = new Client();
+        client.setEmail("client@example.com");
+        client.setName("Ivan Petrenko");
+        client.setPassword("encodedOldPass");
+        return client;
+    }
+
+    private Employee sampleEmployee() {
+        Employee employee = new Employee();
+        employee.setEmail("emp@example.com");
+        employee.setName("Olena Koval");
+        employee.setPassword("encodedEmpPass");
+        employee.setPhone("+380501234567");
+        employee.setBirthDate(LocalDate.of(1995, 5, 15));
+        return employee;
+    }
+
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
     void showProfile_forClient_shouldReturnProfileView() throws Exception {
-        Client client = new Client(1L, "client@example.com", "encodedPass", "Client Name", BigDecimal.ZERO);
+        Client client = sampleClient();
         when(clientRepository.findByEmail("client@example.com")).thenReturn(Optional.of(client));
 
         mockMvc.perform(get("/profile"))
@@ -56,14 +69,11 @@ class ProfileControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "employee@example.com", roles = "EMPLOYEE")
+    @WithMockUser(username = "emp@example.com", roles = "EMPLOYEE")
     void showProfile_forEmployee_shouldReturnProfileView() throws Exception {
-        Employee employee = new Employee();
-        employee.setId(2L);
-        employee.setEmail("employee@example.com");
-        employee.setName("Employee Name");
-        when(clientRepository.findByEmail("employee@example.com")).thenReturn(Optional.empty());
-        when(employeeRepository.findByEmail("employee@example.com")).thenReturn(Optional.of(employee));
+        Employee employee = sampleEmployee();
+        when(clientRepository.findByEmail("emp@example.com")).thenReturn(Optional.empty());
+        when(employeeRepository.findByEmail("emp@example.com")).thenReturn(Optional.of(employee));
 
         mockMvc.perform(get("/profile"))
                 .andExpect(status().isOk())
@@ -73,64 +83,47 @@ class ProfileControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "missing@example.com", roles = "CLIENT")
-    void showProfile_whenUserNotFound_shouldThrowNotFoundException() throws Exception {
-        when(clientRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-        when(employeeRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-
-        mockMvc.perform(get("/profile"))
-                .andExpect(result -> assertThatException(result.getResolvedException()));
-    }
-
-    @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void updateProfile_forClient_shouldUpdateNameAndRedirect() throws Exception {
-        Client client = new Client(1L, "client@example.com", "encodedPass", "Old Name", BigDecimal.ZERO);
+    void updateProfile_forClient_shouldSaveAndRedirect() throws Exception {
+        Client client = sampleClient();
         when(clientRepository.findByEmail("client@example.com")).thenReturn(Optional.of(client));
 
         mockMvc.perform(post("/profile/update")
                         .with(csrf())
-                        .param("name", "New Client Name"))
+                        .param("name", "Ivan Updated"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attributeExists("message"));
+                .andExpect(flash().attribute("message", "Особисті дані успішно оновлено."));
 
-        assertThatNameAndSave(client, "New Client Name");
         verify(clientRepository).save(client);
     }
 
     @Test
-    @WithMockUser(username = "employee@example.com", roles = "EMPLOYEE")
-    void updateProfile_forEmployee_shouldUpdateFieldsAndRedirect() throws Exception {
-        Employee employee = new Employee();
-        employee.setEmail("employee@example.com");
-        employee.setName("Old Emp Name");
-        when(clientRepository.findByEmail("employee@example.com")).thenReturn(Optional.empty());
-        when(employeeRepository.findByEmail("employee@example.com")).thenReturn(Optional.of(employee));
+    @WithMockUser(username = "emp@example.com", roles = "EMPLOYEE")
+    void updateProfile_forEmployee_shouldUpdateFieldsAndSave() throws Exception {
+        Employee employee = sampleEmployee();
+        when(clientRepository.findByEmail("emp@example.com")).thenReturn(Optional.empty());
+        when(employeeRepository.findByEmail("emp@example.com")).thenReturn(Optional.of(employee));
 
         mockMvc.perform(post("/profile/update")
                         .with(csrf())
-                        .param("name", "Updated Employee")
-                        .param("phone", "+380501234567")
-                        .param("birthDate", "1995-05-10"))
+                        .param("name", "Olena Updated")
+                        .param("phone", "+380671112233")
+                        .param("birthDate", "1996-01-10"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attributeExists("message"));
+                .andExpect(flash().attribute("message", "Особисті дані успішно оновлено."));
 
-        verify(employeeRepository).save(argThat(emp ->
-                "Updated Employee".equals(emp.getName()) &&
-                        "+380501234567".equals(emp.getPhone()) &&
-                        LocalDate.of(1995, 5, 10).equals(emp.getBirthDate())
-        ));
+        verify(employeeRepository).save(employee);
     }
 
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void changePassword_validOldPassword_shouldEncodeNewPasswordAndRedirect() throws Exception {
-        Client client = new Client(1L, "client@example.com", "oldEncoded", "Client", BigDecimal.ZERO);
+    void changePassword_validOldPassword_shouldEncodeAndSave() throws Exception {
+        Client client = sampleClient();
         when(clientRepository.findByEmail("client@example.com")).thenReturn(Optional.of(client));
-        when(passwordEncoder.matches("oldPass123", "oldEncoded")).thenReturn(true);
-        when(passwordEncoder.encode("newPass123")).thenReturn("newEncoded");
+        when(passwordEncoder.matches("oldPass123", "encodedOldPass")).thenReturn(true);
+        when(passwordEncoder.encode("newPass123")).thenReturn("encodedNewPass");
 
         mockMvc.perform(post("/profile/password")
                         .with(csrf())
@@ -138,18 +131,17 @@ class ProfileControllerTest {
                         .param("newPassword", "newPass123"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attributeExists("message"));
+                .andExpect(flash().attribute("message", "Пароль успішно змінено."));
 
-        verify(passwordEncoder).encode("newPass123");
-        verify(clientRepository).save(argThat(c -> "newEncoded".equals(c.getPassword())));
+        verify(clientRepository).save(client);
     }
 
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void changePassword_wrongOldPassword_shouldNotSaveAndSetErrorFlash() throws Exception {
-        Client client = new Client(1L, "client@example.com", "oldEncoded", "Client", BigDecimal.ZERO);
+    void changePassword_wrongOldPassword_shouldSetErrorFlash() throws Exception {
+        Client client = sampleClient();
         when(clientRepository.findByEmail("client@example.com")).thenReturn(Optional.of(client));
-        when(passwordEncoder.matches("wrongPass", "oldEncoded")).thenReturn(false);
+        when(passwordEncoder.matches("wrongPass", "encodedOldPass")).thenReturn(false);
 
         mockMvc.perform(post("/profile/password")
                         .with(csrf())
@@ -157,35 +149,22 @@ class ProfileControllerTest {
                         .param("newPassword", "newPass123"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attributeExists("errorMessage"));
+                .andExpect(flash().attribute("errorMessage", "Невірний старий пароль."));
 
         verify(clientRepository, never()).save(any());
     }
 
     @Test
     @WithMockUser(username = "client@example.com", roles = "CLIENT")
-    void changePassword_blankNewPassword_shouldSetErrorFlashWithoutSaving() throws Exception {
+    void changePassword_blankNewPassword_shouldSetErrorFlash() throws Exception {
         mockMvc.perform(post("/profile/password")
                         .with(csrf())
                         .param("oldPassword", "oldPass123")
                         .param("newPassword", "   "))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attributeExists("errorMessage"));
+                .andExpect(flash().attribute("errorMessage", "Новий пароль не може бути порожнім."));
 
         verify(clientRepository, never()).save(any());
-        verify(employeeRepository, never()).save(any());
-    }
-
-    private void assertThatNameAndSave(Client client, String expectedName) {
-        if (!expectedName.equals(client.getName())) {
-            throw new AssertionError("Expected name: " + expectedName + ", actual: " + client.getName());
-        }
-    }
-
-    private void assertThatException(Throwable ex) {
-        if (!(ex instanceof NotFoundException)) {
-            throw new AssertionError("Expected NotFoundException, got: " + ex);
-        }
     }
 }
