@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{basket.title}">Кошик — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="#{basket.heading}">Кошик</h1>
+        <a class="btn btn-secondary" th:href="@{/books}" th:text="#{basket.continue_shopping}">← Продовжити покупки</a>
+    </div>
+
+    <div class="alert" th:if="${messageKey}"
+         th:text="${messageArg != null ? #messages.msg(messageKey, messageArg) : #messages.msg(messageKey)}"></div>
+
+    <div class="alert alert-danger" th:if="${errorKey}"
+         th:text="${errorArg != null ? #messages.msg(errorKey, errorArg) : #messages.msg(errorKey)}"></div>
+
+    <div class="alert" th:if="${param.empty}" th:text="#{basket.alert.empty}">Кошик порожній — додайте хоча б одну книгу.</div>
+
+    <div class="empty-state" th:if="${#lists.isEmpty(basketItems)}">
+        <p th:text="#{basket.empty}">Ваш кошик поки що порожній.</p>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(basketItems)}">
+        <table class="book-table">
+            <thead>
+            <tr>
+                <th th:text="#{basket.col.book}">Книга</th>
+                <th th:text="#{basket.col.quantity}">Кількість</th>
+                <th th:text="#{basket.col.actions}">Дії</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="item : ${basketItems}">
+                <td th:text="${item.bookName}">Назва книги</td>
+                <td th:text="${item.quantity}">1</td>
+                <td>
+                    <form th:action="@{/orders/basket/remove}" method="post" style="display:inline;">
+                        <input type="hidden" name="bookName" th:value="${item.bookName}">
+                        <button class="btn btn-danger" type="submit" th:text="#{basket.action.remove}">Прибрати</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="form-card" style="margin-top: 16px;">
+            <p><strong th:text="#{basket.total}">Разом до сплати:</strong> <span th:text="${totalPrice}">0.00</span></p>
+            <form th:action="@{/orders/submit}" method="post">
+                <button type="submit" class="btn" th:text="#{basket.submit}">Оформити замовлення</button>
+            </form>
+        </div>
+    </div>
+</main>
+</body>
+</html>

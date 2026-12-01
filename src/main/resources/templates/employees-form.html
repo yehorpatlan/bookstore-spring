@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${employee.id != null} ? 'Редагування працівника — Книгарня' : 'Новий працівник — Книгарня'">Працівник — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div><a th:href="@{/}" style="text-decoration: none; color: inherit;"><strong>Книгарня</strong></a></div>
+    <div>
+        <a th:href="@{/books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()" th:text="${currentUserName}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary">Вихід</button>
+        </form>
+    </div>
+</nav>
+
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="${employee.id != null} ? 'Редагувати працівника' : 'Додати працівника'">Працівник</h1>
+        <a class="btn btn-secondary" th:href="@{/employees}">← До списку працівників</a>
+    </div>
+
+    <div class="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+    <form th:action="${employee.id != null} ? @{/employees/{id}/edit(id=${employee.id})} : @{/employees/new}"
+          th:object="${employee}"
+          method="post"
+          class="form-card">
+
+        <div class="field-error" th:if="${#fields.hasGlobalErrors()}">
+            <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+        </div>
+
+        <div class="form-group">
+            <label for="name">Ім'я</label>
+            <input id="name" type="text" th:field="*{name}" placeholder="Введіть ім'я працівника">
+            <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Електронна пошта</label>
+            <input id="email" type="email" th:field="*{email}" placeholder="employee@example.com">
+            <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+        </div>
+
+        <div class="form-group" th:if="${employee.id == null}">
+            <label for="password">Пароль</label>
+            <input id="password" type="password" th:field="*{password}" placeholder="Задайте пароль">
+            <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="role">Посада / Роль</label>
+            <input id="role" type="text" th:field="*{role}" placeholder="Наприклад: EMPLOYEE або ADMIN">
+            <span class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn" th:text="${employee.id != null} ? 'Зберегти зміни' : 'Створити працівника'">Зберегти</button>
+            <a class="btn btn-secondary" th:href="@{/employees}">Скасувати</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

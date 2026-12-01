@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{employees.title}">Працівники — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="#{employees.heading}">Працівники</h1>
+    </div>
+
+    <div class="alert" th:if="${message}" th:text="${message}"></div>
+    <div class="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+    <!-- Пошук і розмір сторінки -->
+    <form th:action="@{/employees}" method="get" class="search-form">
+        <input type="text"
+               name="keyword"
+               class="form-control search-input"
+               th:value="${keyword}"
+               placeholder="Пошук за ім'ям, email або телефоном"
+               th:placeholder="#{employees.search.placeholder}">
+        <input type="hidden" name="sortField" th:value="${sortField}">
+        <input type="hidden" name="sortDir" th:value="${sortDir}">
+
+        <select name="size" class="form-select page-size-select">
+            <option value="5" th:selected="${size == 5}">5</option>
+            <option value="10" th:selected="${size == 10}">10</option>
+            <option value="20" th:selected="${size == 20}">20</option>
+        </select>
+
+        <button type="submit" class="btn" th:text="#{employees.search.submit}">Пошук</button>
+        <a th:href="@{/employees}" class="btn btn-secondary" th:text="#{employees.search.reset}">Скинути</a>
+    </form>
+
+    <div class="empty-state" th:if="${#lists.isEmpty(employees)}">
+        <p th:text="#{employees.empty}">Список працівників поки що порожній.</p>
+    </div>
+
+    <table class="book-table" th:if="${!#lists.isEmpty(employees)}">
+        <thead>
+        <tr>
+            <th th:text="#{employees.col.number}">№</th>
+            <th>
+                <a th:href="@{/employees(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='name', sortDir=${sortField == 'name' ? reverseSortDir : 'asc'})}"
+                   th:text="#{employees.col.name}">Ім'я</a>
+                <span th:if="${sortField == 'name'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/employees(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='email', sortDir=${sortField == 'email' ? reverseSortDir : 'asc'})}"
+                   th:text="#{employees.col.email}">Email</a>
+                <span th:if="${sortField == 'email'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/employees(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='phone', sortDir=${sortField == 'phone' ? reverseSortDir : 'asc'})}"
+                   th:text="#{employees.col.phone}">Телефон</a>
+                <span th:if="${sortField == 'phone'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/employees(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='birthDate', sortDir=${sortField == 'birthDate' ? reverseSortDir : 'asc'})}"
+                   th:text="#{employees.col.birth_date}">Дата народження</a>
+                <span th:if="${sortField == 'birthDate'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th th:text="#{employees.col.position}">Посада</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="emp, iterStat : ${employees}">
+            <td th:text="${currentPage * size + iterStat.count}">1</td>
+            <td th:text="${emp.name}">Ім'я</td>
+            <td th:text="${emp.email}">emp@example.com</td>
+            <td th:text="${emp.phone}">+380...</td>
+            <td th:text="${emp.birthDate}">1995-01-01</td>
+            <td th:text="#{employees.role.employee}">Працівник</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <!-- Пагінація -->
+    <div class="pagination" th:if="${totalPages != null && totalPages > 1}" style="margin-top: 16px; display: flex; gap: 8px; align-items: center;">
+        <a th:if="${currentPage > 0}"
+           class="btn btn-secondary"
+           th:href="@{/employees(keyword=${keyword}, page=${currentPage - 1}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}">
+            &laquo;
+        </a>
+
+        <span th:each="i : ${#numbers.sequence(0, totalPages - 1)}">
+            <a th:if="${i != currentPage}"
+               class="btn btn-secondary"
+               th:href="@{/employees(keyword=${keyword}, page=${i}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}"
+               th:text="${i + 1}">1</a>
+            <strong th:if="${i == currentPage}" class="btn" th:text="${i + 1}">1</strong>
+        </span>
+
+        <a th:if="${currentPage + 1 < totalPages}"
+           class="btn btn-secondary"
+           th:href="@{/employees(keyword=${keyword}, page=${currentPage + 1}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}">
+            &raquo;
+        </a>
+    </div>
+</main>
+</body>
+</html>

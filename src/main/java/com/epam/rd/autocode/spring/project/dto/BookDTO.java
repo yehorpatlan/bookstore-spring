@@ -2,6 +2,7 @@ package com.epam.rd.autocode.spring.project.dto;
 
 import com.epam.rd.autocode.spring.project.model.enums.AgeGroup;
 import com.epam.rd.autocode.spring.project.model.enums.Language;
+import jakarta.persistence.Id;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -14,8 +15,9 @@ import java.time.LocalDate;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class BookDTO{
-    // TODO Place your code here
+public class BookDTO {
+    private Long id;
+
     @NotBlank
     private String name;
 
@@ -29,13 +31,16 @@ public class BookDTO{
     private BigDecimal price;
 
     @NotNull
-    private LocalDate publicationDate;
+    private LocalDate publicationYear;
 
     @NotBlank
     private String author;
 
     @NotNull
     private Integer pages;
+
+    @NotNull
+    private Integer quantity;
 
     @NotBlank
     private String characteristics;

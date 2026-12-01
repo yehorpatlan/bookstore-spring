@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{home.title}">Головна — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="form-card">
+        <h1 th:text="#{home.welcome}">Ласкаво просимо до Книгарні</h1>
+
+        <!-- Якщо користувача не виявлено -->
+        <div sec:authorize="!isAuthenticated()">
+            <p th:text="#{home.guest.description}">Увійдіть в акаунт або зареєструйтеся, щоб оформлювати замовлення та користуватися сервісом.</p>
+            <div class="form-actions">
+                <a class="btn" th:href="@{/login}" th:text="#{home.guest.login}">Вхід</a>
+                <a class="btn btn-secondary" th:href="@{/register}" th:text="#{home.guest.register}">Реєстрація</a>
+                <a class="btn btn-secondary" th:href="@{/books}" th:text="#{home.guest.browse_catalog}">Переглянути каталог</a>
+            </div>
+        </div>
+
+        <!-- Якщо увійшов клієнт -->
+        <div sec:authorize="hasRole('CLIENT')">
+            <p th:text="#{home.client.logged_in(${#authentication.name})}">
+                Ви увійшли як клієнт. Переглядайте каталог та оформлюйте замовлення.
+            </p>
+            <div class="form-actions">
+                <a class="btn" th:href="@{/books}" th:text="#{home.client.catalog}">Каталог книг</a>
+                <a class="btn btn-secondary" th:href="@{/orders}" th:text="#{home.client.my_orders}">Мої замовлення</a>
+            </div>
+        </div>
+
+        <!-- Якщо увійшов працівник -->
+        <div sec:authorize="hasRole('EMPLOYEE')">
+            <p th:text="#{home.employee.logged_in(${#authentication.name})}">
+                Ви увійшли як працівник. Керуйте каталогом, клієнтами та працівниками.
+            </p>
+            <div class="form-actions">
+                <a class="btn" th:href="@{/books}" th:text="#{home.employee.manage_books}">Керування книгами</a>
+                <a class="btn btn-secondary" th:href="@{/books/add}" th:text="#{home.employee.add_book}">+ Додати книгу</a>
+                <a class="btn btn-secondary" th:href="@{/clients}" th:text="#{home.employee.clients}">Клієнти</a>
+                <a class="btn btn-secondary" th:href="@{/employees}" th:text="#{home.employee.employees}">Працівники</a>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

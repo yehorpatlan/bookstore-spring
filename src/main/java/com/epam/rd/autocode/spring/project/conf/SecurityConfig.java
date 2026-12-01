@@ -10,6 +10,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -21,9 +23,10 @@ public class SecurityConfig{
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/books", "/login", "/register", "/css/**", "/js/**", "/h2-console/**").permitAll()
-                        .requestMatchers("/books/add", "/books/edit/**", "/books/delete/**", "/clients/**").hasRole("EMPLOYEE")
+                        .requestMatchers("/", "/books", "/login", "/register", "/css/**", "/js/**", "/h2-console/**", "/error").permitAll()
+                        .requestMatchers("/books/add", "/books/edit/**", "/books/delete/**", "/clients/**", "/employees/**").hasRole("EMPLOYEE")
                         .requestMatchers("/cart/**", "/orders/create").hasRole("CLIENT")
+                        .requestMatchers("/employees/**").denyAll()
                         .anyRequest().authenticated()
                 )
                 .formLogin(form ->form
@@ -47,11 +50,19 @@ public class SecurityConfig{
     public UserDetailsService userDetailsService(ClientRepository clientRepository, EmployeeRepository employeeRepository) {
         return email -> {
             var employee = employeeRepository.findByEmail(email);
+            var client =  clientRepository.findByEmail(email);
             if (employee.isPresent()) {
                 return User.builder()
                         .username(employee.get().getEmail())
                         .password(employee.get().getPassword())
                         .roles("EMPLOYEE")
+                        .build();
+            }
+            else if (client.isPresent()) {
+                return User.builder()
+                        .username(client.get().getEmail())
+                        .password(client.get().getPassword())
+                        .roles("CLIENT")
                         .build();
             }
             throw new UsernameNotFoundException("User not found" + email);

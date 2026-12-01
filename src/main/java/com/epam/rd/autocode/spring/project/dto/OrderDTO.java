@@ -1,5 +1,6 @@
 package com.epam.rd.autocode.spring.project.dto;
 
+import com.epam.rd.autocode.spring.project.model.enums.OrderStatus;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -19,6 +20,8 @@ import java.util.List;
 @NoArgsConstructor
 public class OrderDTO{
     // TODO Place your code here
+    private Long id;
+
     @NotBlank
     @Email
     private String clientEmail;
@@ -32,4 +35,6 @@ public class OrderDTO{
     @NotNull
     private BigDecimal price;
     private List<BookItemDTO> bookItems;
+
+    private OrderStatus status;
 }

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${book.name != null} ? #{book.form.title.edit} : #{book.form.title.add}">Книга — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="${book.name != null} ? #{book.form.heading.edit} : #{book.form.heading.add}">Книга</h1>
+        <a class="btn btn-secondary" th:href="@{/books}" th:text="#{book.form.back_to_catalog}">← Назад до каталогу</a>
+    </div>
+
+    <div class="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+    <form th:action="${book.name != null} ? @{/books/edit/{name}(name=${book.name})} : @{/books/add}"
+          th:object="${book}"
+          method="post"
+          class="form-card">
+
+        <!-- Глобальні помилки об'єкта DTO (якщо є) -->
+        <div class="field-error" th:if="${#fields.hasGlobalErrors()}">
+            <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+        </div>
+
+        <div class="form-group">
+            <label for="name" th:text="#{book.form.name}">Назва книги</label>
+            <input id="name"
+                   type="text"
+                   th:field="*{name}"
+                   th:placeholder="#{book.form.name.placeholder}"
+                   placeholder="Введіть назву">
+            <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="author" th:text="#{book.form.author}">Автор</label>
+            <input id="author"
+                   type="text"
+                   th:field="*{author}"
+                   th:placeholder="#{book.form.author.placeholder}"
+                   placeholder="Введіть ім'я та прізвище автора">
+            <span class="field-error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="genre" th:text="#{book.form.genre}">Жанр</label>
+            <input id="genre"
+                   type="text"
+                   th:field="*{genre}"
+                   th:placeholder="#{book.form.genre.placeholder}"
+                   placeholder="Введіть жанр">
+            <span class="field-error" th:if="${#fields.hasErrors('genre')}" th:errors="*{genre}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="ageGroup" th:text="#{book.form.age_group}">Вікова група</label>
+            <select id="ageGroup" th:field="*{ageGroup}">
+                <option value="" th:text="#{book.form.age_group.select}">Оберіть вікову групу</option>
+                <option th:each="ag : ${T(com.epam.rd.autocode.spring.project.model.enums.AgeGroup).values()}"
+                        th:value="${ag}"
+                        th:text="${ag}"></option>
+            </select>
+            <span class="field-error" th:if="${#fields.hasErrors('ageGroup')}" th:errors="*{ageGroup}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="language" th:text="#{book.form.language}">Мова</label>
+            <select id="language" th:field="*{language}">
+                <option value="" th:text="#{book.form.language.select}">Оберіть мову</option>
+                <option th:each="lang : ${T(com.epam.rd.autocode.spring.project.model.enums.Language).values()}"
+                        th:value="${lang}"
+                        th:text="${lang}"></option>
+            </select>
+            <span class="field-error" th:if="${#fields.hasErrors('language')}" th:errors="*{language}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="price" th:text="#{book.form.price}">Ціна</label>
+            <input id="price"
+                   type="number"
+                   step="0.01"
+                   min="0"
+                   th:field="*{price}"
+                   th:placeholder="#{book.form.price.placeholder}"
+                   placeholder="0.00">
+            <span class="field-error" th:if="${#fields.hasErrors('price')}" th:errors="*{price}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="quantity" th:text="#{book.form.quantity}">Кількість на складі</label>
+            <input id="quantity"
+                   type="number"
+                   min="0"
+                   th:field="*{quantity}"
+                   th:placeholder="#{book.form.quantity.placeholder}"
+                   placeholder="0">
+            <span class="field-error" th:if="${#fields.hasErrors('quantity')}" th:errors="*{quantity}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="pages" th:text="#{book.form.pages}">Кількість сторінок</label>
+            <input id="pages"
+                   type="number"
+                   min="1"
+                   th:field="*{pages}"
+                   th:placeholder="#{book.form.pages.placeholder}"
+                   placeholder="300">
+            <span class="field-error" th:if="${#fields.hasErrors('pages')}" th:errors="*{pages}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="publicationYear" th:text="#{book.form.publication_year}">Дата публікації</label>
+            <input id="publicationYear"
+                   type="date"
+                   name="publicationYear"
+                   th:value="${book.publicationYear != null ? #temporals.format(book.publicationYear, 'yyyy-MM-dd') : ''}">
+            <span class="field-error" th:if="${#fields.hasErrors('publicationYear')}" th:errors="*{publicationYear}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="characteristics" th:text="#{book.form.characteristics}">Характеристики</label>
+            <input id="characteristics"
+                   type="text"
+                   th:field="*{characteristics}"
+                   th:placeholder="#{book.form.characteristics.placeholder}"
+                   placeholder="Введіть характеристики">
+            <span class="field-error" th:if="${#fields.hasErrors('characteristics')}" th:errors="*{characteristics}"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="description" th:text="#{book.form.description}">Опис</label>
+            <textarea id="description"
+                      rows="4"
+                      th:field="*{description}"
+                      th:placeholder="#{book.form.description.placeholder}"
+                      placeholder="Введіть опис книги"></textarea>
+            <span class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit"
+                    class="btn"
+                    th:text="${book.name != null} ? #{book.form.submit.edit} : #{book.form.submit.add}">Зберегти</button>
+            <a class="btn btn-secondary" th:href="@{/books}" th:text="#{book.form.cancel}">Скасувати</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

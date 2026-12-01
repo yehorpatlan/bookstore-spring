@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{client.edit.title}">Редагування клієнта — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="form-card" style="max-width: 520px; margin: 30px auto;">
+        <h1 th:text="#{client.edit.heading}">Редагування клієнта</h1>
+        <form th:action="@{/clients/edit(email=${client.email})}" th:object="${client}" method="post">
+            <div class="form-group">
+                <label th:text="#{client.edit.email}">Email</label>
+                <input type="text" th:value="${client.email}" disabled>
+            </div>
+            <div class="form-group">
+                <label for="name" th:text="#{client.edit.name}">Ім'я</label>
+                <input id="name" type="text" th:field="*{name}" required>
+            </div>
+            <div class="form-group">
+                <label for="balance" th:text="#{client.edit.balance}">Баланс</label>
+                <input id="balance" type="number" step="0.01" th:field="*{balance}" required>
+            </div>
+            <div class="form-group">
+                <label for="password" th:text="#{client.edit.password}">Новий пароль (залиште порожнім, щоб не змінювати)</label>
+                <input id="password" type="password" name="password" autocomplete="new-password">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn" th:text="#{client.edit.save}">Зберегти</button>
+                <a class="btn btn-secondary" th:href="@{/clients}" th:text="#{client.edit.back}">Назад</a>
+            </div>
+        </form>
+    </div>
+</main>
+</body>
+</html>

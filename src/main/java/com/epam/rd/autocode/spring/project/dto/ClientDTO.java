@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class ClientDTO{
     // TODO Place your code here
+    private Long id;
 
     @NotBlank
     @Email
@@ -25,6 +26,5 @@ public class ClientDTO{
     @NotBlank
     private String name;
 
-    @NotNull
     private BigDecimal balance;
 }

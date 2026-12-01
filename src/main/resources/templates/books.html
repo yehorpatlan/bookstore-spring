@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{books.catalog.title}">Каталог книг — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="#{books.catalog.heading}">Каталог книг</h1>
+        <a class="btn"
+           th:href="@{/books/add}"
+           sec:authorize="hasRole('EMPLOYEE')"
+           th:text="#{books.catalog.add}">+ Додати книгу</a>
+    </div>
+
+    <div class="alert" th:if="${message}" th:text="${message}"></div>
+
+    <!-- Пошук і розмір сторінки -->
+    <form th:action="@{/books}" method="get" class="search-form">
+        <input type="text"
+               name="keyword"
+               class="form-control search-input"
+               th:value="${keyword}"
+               th:placeholder="#{books.catalog.search.placeholder}">
+        <input type="hidden" name="sortField" th:value="${sortField}">
+        <input type="hidden" name="sortDir" th:value="${sortDir}">
+
+        <select name="size" class="form-select page-size-select">
+            <option value="5" th:selected="${size == 5}">5</option>
+            <option value="10" th:selected="${size == 10}">10</option>
+            <option value="20" th:selected="${size == 20}">20</option>
+        </select>
+
+        <button type="submit" class="btn" th:text="#{books.catalog.search.submit}">Пошук</button>
+        <a th:href="@{/books}" class="btn btn-secondary" th:text="#{books.catalog.search.reset}">Скинути</a>
+    </form>
+
+    <div class="empty-state" th:if="${#lists.isEmpty(books)}">
+        <p th:text="#{books.catalog.empty}">Наразі в каталозі немає книг.</p>
+    </div>
+
+    <table class="book-table" th:if="${!#lists.isEmpty(books)}">
+        <thead>
+        <tr>
+            <th>
+                <a th:href="@{/books(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='name', sortDir=${sortField == 'name' ? reverseSortDir : 'asc'})}"
+                   th:text="#{books.catalog.col.name}">Назва</a>
+                <span th:if="${sortField == 'name'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/books(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='author', sortDir=${sortField == 'author' ? reverseSortDir : 'asc'})}"
+                   th:text="#{books.catalog.col.author}">Автор</a>
+                <span th:if="${sortField == 'author'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/books(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='price', sortDir=${sortField == 'price' ? reverseSortDir : 'asc'})}"
+                   th:text="#{books.catalog.col.price}">Ціна</a>
+                <span th:if="${sortField == 'price'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th>
+                <a th:href="@{/books(keyword=${keyword}, page=${currentPage}, size=${size}, sortField='quantity', sortDir=${sortField == 'quantity' ? reverseSortDir : 'asc'})}"
+                   th:text="#{books.catalog.col.quantity}">Наявність</a>
+                <span th:if="${sortField == 'quantity'}" th:text="${sortDir == 'asc' ? ' ▲' : ' ▼'}"></span>
+            </th>
+            <th th:text="#{books.catalog.col.actions}">Дії</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="book : ${books}">
+            <td>
+                <a th:href="@{/books/{name}(name=${book.name})}" th:text="${book.name}">Назва книги</a>
+            </td>
+            <td th:text="${book.author}">Автор</td>
+            <td th:text="${book.price}">0.00</td>
+            <td th:text="${book.quantity != null ? book.quantity : 0}">0</td>
+            <td>
+                <!-- Дії лише для працівника -->
+                <div sec:authorize="hasRole('EMPLOYEE')">
+                    <a class="btn btn-secondary"
+                       th:href="@{/books/edit/{name}(name=${book.name})}"
+                       th:text="#{books.catalog.action.edit}">Редагувати</a>
+                    <form th:action="@{/books/delete/{name}(name=${book.name})}" method="post" style="display:inline;">
+                        <button class="btn btn-danger" type="submit" th:text="#{books.catalog.action.delete}">Видалити</button>
+                    </form>
+                </div>
+
+                <!-- Дія для клієнта / не-працівника -->
+                <div sec:authorize="!hasRole('EMPLOYEE')">
+                    <form th:if="${book.quantity != null && book.quantity > 0}"
+                          th:action="@{/orders/basket/add}"
+                          method="post"
+                          class="basket-form">
+                        <input type="hidden" name="bookName" th:value="${book.name}">
+                        <input type="number"
+                               name="quantity"
+                               value="1"
+                               min="1"
+                               th:max="${book.quantity}"
+                               class="qty-input">
+                        <button type="submit" class="btn" th:text="#{books.catalog.action.buy}">Купити</button>
+                    </form>
+                    <span th:if="${book.quantity == null || book.quantity <= 0}"
+                          th:text="#{books.catalog.out_of_stock}">Немає в наявності</span>
+                </div>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <!-- Пагінація -->
+    <div class="pagination" th:if="${totalPages != null && totalPages > 1}" style="margin-top: 16px; display: flex; gap: 8px; align-items: center;">
+        <a th:if="${currentPage > 0}"
+           class="btn btn-secondary"
+           th:href="@{/books(keyword=${keyword}, page=${currentPage - 1}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}">
+            &laquo;
+        </a>
+
+        <span th:each="i : ${#numbers.sequence(0, totalPages - 1)}">
+            <a th:if="${i != currentPage}"
+               class="btn btn-secondary"
+               th:href="@{/books(keyword=${keyword}, page=${i}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}"
+               th:text="${i + 1}">1</a>
+            <strong th:if="${i == currentPage}" class="btn" th:text="${i + 1}">1</strong>
+        </span>
+
+        <a th:if="${currentPage + 1 < totalPages}"
+           class="btn btn-secondary"
+           th:href="@{/books(keyword=${keyword}, page=${currentPage + 1}, size=${size}, sortField=${sortField}, sortDir=${sortDir})}">
+            &raquo;
+        </a>
+    </div>
+</main>
+</body>
+</html>

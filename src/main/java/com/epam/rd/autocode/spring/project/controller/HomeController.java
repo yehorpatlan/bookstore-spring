@@ -22,7 +22,7 @@ public class HomeController {
 
     @GetMapping("/")
     public String home() {
-        return "redirect:/books";
+        return "index";
     }
 
     @GetMapping("/login")

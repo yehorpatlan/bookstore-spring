@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${book.name} + #{book.details.title_suffix}">Деталі книги — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="header-row">
+        <h1 th:text="${book.name}">Назва книги</h1>
+        <a class="btn btn-secondary" th:href="@{/books}" th:text="#{book.details.back_to_catalog}">← Назад до каталогу</a>
+    </div>
+
+    <div class="form-card">
+        <p><strong th:text="#{book.details.author}">Автор:</strong> <span th:text="${book.author}">—</span></p>
+        <p><strong th:text="#{book.details.genre}">Жанр:</strong> <span th:text="${book.genre}">—</span></p>
+        <p><strong th:text="#{book.details.age_group}">Вікова група:</strong> <span th:text="${book.ageGroup}">—</span></p>
+        <p><strong th:text="#{book.details.language}">Мова:</strong> <span th:text="${book.language}">—</span></p>
+        <p><strong th:text="#{book.details.price}">Ціна:</strong> <span th:text="${book.price}">0.00</span></p>
+        <p><strong th:text="#{book.details.quantity}">Кількість на складі:</strong> <span th:text="${book.quantity}">0</span></p>
+        <p><strong th:text="#{book.details.pages}">Кількість сторінок:</strong> <span th:text="${book.pages}">—</span></p>
+        <p><strong th:text="#{book.details.publication_year}">Дата публікації:</strong> <span th:text="${book.publicationYear}">—</span></p>
+        <p><strong th:text="#{book.details.characteristics}">Характеристики:</strong> <span th:text="${book.characteristics}">—</span></p>
+        <p><strong th:text="#{book.details.description}">Опис:</strong></p>
+        <p th:text="${book.description}">—</p>
+
+        <div class="form-actions">
+            <a class="btn" th:href="@{/books/edit/{name}(name=${book.name})}" th:text="#{book.details.edit}">Редагувати</a>
+            <form th:action="@{/books/delete/{name}(name=${book.name})}" method="post" style="display:inline;">
+                <button type="submit" class="btn btn-secondary" th:text="#{book.details.delete}">Видалити</button>
+            </form>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{profile.title}">Мій профіль — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div>
+        <a th:href="@{/}" style="text-decoration: none; color: inherit;">
+            <strong th:text="#{nav.brand}">Книгарня</strong>
+        </a>
+    </div>
+    <div>
+        <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.basket}">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')" th:text="#{nav.my_orders}">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.clients}">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.employees}">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')" th:text="#{nav.all_orders}">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()"
+           th:text="${currentUserName != null ? currentUserName : #messages.msg('nav.profile')}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary" th:text="#{nav.logout}">Вихід</button>
+        </form>
+
+        <span style="margin-left: 10px;">
+            <a th:href="@{''(lang='uk')}">UA</a> |
+            <a th:href="@{''(lang='en')}">EN</a>
+        </span>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="alert" th:if="${message}" th:text="${message}"></div>
+    <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="alert" th:if="${messageKey}" th:text="${#messages.msg(messageKey)}"></div>
+    <div class="alert alert-danger" th:if="${errorKey}" th:text="${#messages.msg(errorKey)}"></div>
+
+    <div class="form-card" style="max-width: 560px; margin: 24px auto;">
+        <h1 th:text="#{profile.heading}">Мій профіль</h1>
+        <form th:action="@{/profile/update}" method="post">
+            <div class="form-group">
+                <label th:text="#{profile.email}">Email</label>
+                <input type="text" th:value="${user.email}" disabled>
+            </div>
+            <div class="form-group">
+                <label for="name" th:text="#{profile.name}">Ім'я</label>
+                <input id="name" type="text" name="name" th:value="${user.name}" required>
+            </div>
+
+            <!-- Тільки для клієнта -->
+            <div class="form-group" th:if="${isClient}">
+                <label th:text="#{profile.balance}">Баланс</label>
+                <input type="text" th:value="${user.balance != null ? user.balance : '0.00'}" disabled>
+            </div>
+
+            <!-- Тільки для працівника -->
+            <div class="form-group" th:if="${!isClient}">
+                <label for="phone" th:text="#{profile.phone}">Телефон</label>
+                <input id="phone" type="text" name="phone" th:value="${user.phone}">
+            </div>
+            <div class="form-group" th:if="${!isClient}">
+                <label for="birthDate" th:text="#{profile.birth_date}">Дата народження</label>
+                <input id="birthDate" type="date" name="birthDate" th:value="${user.birthDate}">
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn" th:text="#{profile.save_data}">Зберегти дані</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="form-card" style="max-width: 560px; margin: 24px auto;">
+        <h2 th:text="#{profile.password.heading}">Зміна пароля</h2>
+        <form th:action="@{/profile/password}" method="post">
+            <div class="form-group">
+                <label for="oldPassword" th:text="#{profile.password.old}">Старий пароль</label>
+                <input id="oldPassword" type="password" name="oldPassword" required>
+            </div>
+            <div class="form-group">
+                <label for="newPassword" th:text="#{profile.password.new}">Новий пароль</label>
+                <input id="newPassword" type="password" name="newPassword" autocomplete="new-password" required>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn" th:text="#{profile.password.submit}">Змінити пароль</button>
+            </div>
+        </form>
+    </div>
+</main>
+</body>
+</html>

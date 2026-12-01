@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вхід — Книгарня</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar">
+    <div><a th:href="@{/}" style="text-decoration: none; color: inherit;"><strong>Книгарня</strong></a></div>
+    <div>
+        <a th:href="@{/books}">Книги</a>
+        <a th:href="@{/orders/basket}" sec:authorize="hasRole('CLIENT')">Кошик</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('CLIENT')">Мої замовлення</a>
+        <a th:href="@{/clients}" sec:authorize="hasRole('EMPLOYEE')">Клієнти</a>
+        <a th:href="@{/employees}" sec:authorize="hasRole('EMPLOYEE')">Працівники</a>
+        <a th:href="@{/orders}" sec:authorize="hasRole('EMPLOYEE')">Усі замовлення</a>
+
+        <a th:href="@{/profile}" sec:authorize="isAuthenticated()" th:text="${currentUserName}">Профіль</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;" sec:authorize="isAuthenticated()">
+            <button type="submit" class="btn btn-secondary">Вихід</button>
+        </form>
+    </div>
+</nav>
+
+
+<main class="container">
+    <div class="header-row">
+        <h1>Вхід до системи</h1>
+        <a class="btn btn-secondary" th:href="@{/books}">← До каталогу</a>
+    </div>
+
+    <div class="alert" th:if="${param.error}">
+        Невірна електронна пошта або пароль. Спробуйте ще раз.
+    </div>
+
+    <div class="alert" th:if="${param.logout}">
+        Ви успішно вийшли із системи.
+    </div>
+
+    <form th:action="@{/login}" method="post" class="form-card">
+        <div class="form-group">
+            <label for="username">Електронна пошта</label>
+            <input id="username" name="email" type="email" placeholder="name@example.com" required autofocus>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" placeholder="Введіть пароль" required>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn">Увійти</button>
+            <a class="btn btn-secondary" th:href="@{/register}">Реєстрація</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

@@ -8,5 +8,5 @@ public enum Language {
     GERMAN,
     JAPANESE,
     UKRAINIAN,
-    OTHER;
+    OTHER
 }
